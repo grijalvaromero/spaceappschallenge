@@ -1,0 +1,215 @@
+<!-- https://www.nasa.gov/nasa-brand-center/brand-guidelines/#Typography -->
+@if(loading){
+    <app-preloader></app-preloader>
+}
+
+<div class="bg-black text-white min-h-screen p-6 flex flex-col">
+  <!-- Header -->
+ 
+    <app-header />
+  <!-- Main Content -->
+  <main class="flex gap-6">
+    <!-- CENTER -->
+     <nav class="flex justify-center absolute z-10 w-[90%]">
+         <div class="py-2">
+                @if(viewing){
+                    <p-button icon="pi pi-eye" aria-label="Save" 
+                    severity='primary' class="mt-2" 
+                    (onClick)="toggleViewAll(true); selected_item=null"/>
+                }
+            </div>
+
+     </nav>
+    <div class="flex-1 relative">
+      <div class="bg-gradient-to-r from-blue-900 to-black rounded-2xl h-[80vh] flex items-center justify-center shadow-lg">
+          <div #container class="viewer-container"></div>
+      </div>
+    </div>
+    <!-- LEFT SIDE -->
+    <aside class="w-80 space-y-4 absolute left-6 h-full z-10">
+        <div class="p-2 w-16 ">
+            <div class="py-2">
+                <p-button icon="pi pi-bars" aria-label="Save" severity="secondary" class="mt-2" 
+                    (onClick)="showItems=!showItems" />
+            </div>
+            <div class="py-2">
+                <p-button icon="pi pi-upload" aria-label="Save" severity="secondary" class="mt-2" (click)="showDialog()"  />
+            </div>
+      </div>
+    </aside>
+    <!-- LISTA DATA -->
+     @if(showItems){
+        <aside class="w-52 space-y-4 absolute left-24 h-[77vh] shadow py-4 overflow-y-scroll rounded-2xl z-11">
+                <!-- Code Info -->
+                @if(showItems){
+                    <div class="bg-gray-900/70 rounded-2xl backdrop-blur-lg shadow-lg h-full rounded-xl ">
+                        <p-table [value]="data" [tableStyle]="{ 'width': '100%' }" 
+                        #dt2
+                        [globalFilterFields]="['candidate.kepler_name ', 'candidate.kepid']"
+                        selectionMode="single" [(selection)]="selected_item" 
+                        dataKey="candidate.kepid"
+                        [metaKeySelection]="false"
+                        (onRowSelect)="onRowSelect($event)"
+                        (onRowUnselect)="onRowUnselect($event)" 
+                        >
+                        <ng-template #caption>
+                                <div class="flex" style="width:50px;">
+                                    <p-iconfield iconPosition="left" class="">
+                                    
+                                        <input pInputText type="text" 
+                                            style="width: 180px;"
+                                            (input)="dt2.filterGlobal($any($event.target).value , 'contains')" 
+                                            placeholder="SEARCH" />
+                                    </p-iconfield>
+                                </div>
+                            </ng-template>
+                            
+                            <ng-template #body let-item>
+                                <tr [pSelectableRow]="item">
+                                    <td>{{ 
+                                            item.candidate.kepler_name == 'nan' ? item.candidate.kepid : item.candidate.kepler_name  
+                                        }}</td>
+                                </tr>
+                            </ng-template>
+                        </p-table>
+
+                    </div>
+                }
+
+        </aside>
+    }
+    <!-- Right Side - Insights -->
+    <aside class="w-80 space-y-4 absolute right-6 h-full">
+        <div class="p-2 flex gap-4">
+            <div class="flex gap-2">
+                <div class="h-4 w-4 rounded-full bg-blue-400"></div>
+                <div class="text-white text-xs">Candidates</div>
+            </div>  
+             <div class="flex gap-2">
+                <div class="h-4 w-4 rounded-full bg-green-400"></div>
+                <div class="text-white text-xs">Confirmed</div>
+            </div>  
+            <div class="flex gap-2">
+                <div class="h-4 w-4 rounded-full bg-red-400"></div>
+                <div class="text-white text-xs">False P.</div>
+            </div>  
+        </div>
+        @if(selected_item ==null ){
+            <div class="p-4 bg-gray-900/70 rounded-2xl backdrop-blur-lg shadow-lg">
+                <h2 class="text-lg font-semibold text-yellow-400">Click some item for view details</h2>
+            </div>
+        }
+        @if(selected_item !=null ){
+            <!-- Code Info -->
+            <div class="p-4 bg-gray-900/70 rounded-2xl backdrop-blur-lg shadow-lg">
+            <h2 class="text-lg font-semibold">NAME: 
+                @if(selected_item != null){
+                    {{ selected_item.candidate.kepler_name == 'nan' ? selected_item.candidate.kepid : selected_item.candidate.kepler_name   }}
+                }
+            </h2>
+            @if(false){
+                <p class="text-sm text-gray-400">Altitude: KM</p>
+                <p class="text-sm text-gray-400">Velocity: KM/S</p>
+                <p class="text-sm text-gray-400">Period: 92 min</p>
+                <p class="text-sm text-gray-400">Orbit: LEO</p>
+                <p class="text-sm text-gray-400">Purpose: Meteorology</p>
+            }
+            </div>
+
+            <!-- Probability -->
+            <div class="p-4 bg-gray-900/70 rounded-2xl backdrop-blur-lg shadow-lg">
+            <h2 class="text-lg font-semibold">Model Probability:</h2>
+            <div class="">
+                <div class="flex justify-center py-4">
+                    <p-slider [(ngModel)]="probability" class="w-56" disabled="true"/>
+                </div>
+                <div class="text-center mt-2">
+                    <h2 [class]="{
+                        'text-red-400': probability< 50,
+                        'text-yellow-400': probability> 50 && probability < 70,
+                        'text-green-400': probability> 70,
+                    }">{{probability  }}%</h2>
+                </div>
+            </div>
+            </div>
+            <!-- Predictions -->
+            <div class="p-4 bg-gray-900/70 rounded-2xl backdrop-blur-lg shadow-lg">
+                <div class="flex justify-between">
+                    <h2 class="text-lg font-semibold">Nearest to:</h2>
+                    <div>
+                        <p-button icon="pi pi-info-circle" severity="secondary"  size="small" variant="text"  />
+                    </div>
+                </div>
+                @if(selected_item!=null){
+                    @for (item of selected_item.nearest; track item.kepid) {
+                    <div class="flex items-center justify-between mt-2">
+                        <div class="flex gap-2">
+                            
+                            @if(item.koi_disposition == 'CONFIRMED'){
+                                <div class="flex gap-2 mt-1">
+                                    <div class="h-4 w-4 rounded-full bg-green-400"></div>
+                                </div>  
+                            }
+                            @if(item.koi_disposition == 'FALSE POSITIVE'){
+                                <div class="flex gap-2 mt-1">
+                                    <div class="h-4 w-4 rounded-full bg-red-400"></div>
+                                </div>  
+                            }
+
+                            <span>
+                                {{ item.kepler_name == 'nan' ? item.kepid : item.kepler_name   }}
+                            </span>
+                        </div>
+                        
+                        <span class="text-yellow-400 text-sm">{{item.distance}} u</span>
+                        </div>
+                    }
+                }
+            </div>
+            <!-- Recommendations -->
+        
+        }
+    </aside>
+  </main>
+
+  <!-- Bottom Section -->
+  <footer class="flex justify-between py-6 mb-4">
+        <div class="flex gap-2">
+            <img src="https://www.nasa.gov/wp-content/themes/nasa/assets/images/nasa-logo.svg" alt="" width="50px">
+            <img src="https://assets.spaceappschallenge.org/media/images/Colorway2-Color_White3x.width-440.jpegquality-60.png" 
+                alt="" width="120px">
+        </div>
+        <div class="pt-2">
+            <h2 class="text-white text-sm">Crafted with <i class="pi pi-heart text-red-400"></i> By @grijalvaromero</h2>
+        </div>
+  </footer>
+</div>
+
+
+
+<p-dialog header="Upload CSV" [modal]="true" [(visible)]="visible" [style]="{ width: '50%' }">
+    <div>
+        <app-uploader/>
+        <p-table [value]="uploads" [tableStyle]="{ 'min-width': '100%' }" >
+             <ng-template #header>
+                <tr>
+                    <th>FILE</th>
+                    <th>DATE</th>
+                    <th>ROWS</th>
+                    <th></th>
+                </tr>
+            </ng-template>
+            <ng-template #body let-item>
+                <tr >
+                    <td>{{ item.file }}</td>
+                    <td>{{ item.created_at | date:'short' }}</td>
+                    <td>2</td>
+                    <td >
+                         <p-button icon="pi pi-eye" label="Show in explorer" 
+                            severity='primary' class="mt-2"  (onClick)="load_csv(item.id)"/>
+                    </td>
+                </tr>
+            </ng-template>
+        </p-table>
+    </div>
+</p-dialog>
