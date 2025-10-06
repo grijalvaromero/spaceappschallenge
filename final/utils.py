@@ -8,7 +8,7 @@ import math
 import re
 
 def reduce_dims(df):
-    # Reducir dimensiones a 3 con PCA
+    # Reduce dimension to 3 con PCA
     pca = PCA(n_components=3)
     emb_cols = [col for col in df.columns if col.startswith("emb_")]
     df_emb = df[emb_cols]
@@ -56,7 +56,7 @@ def find_nearest(candidates, df_full, model, expected_columns, quantity=2):
             if len(nearest) >= quantity:
                 break
         
-        # candidate: unir PCA + originales
+        # candidate: mergue PCA + original
         candidate_data = df_candidates_pca.iloc[pos].to_dict()
         candidate_data["kepid"] = int(cand["kepid"])
         candidate_data["kepler_name"] = str(cand["kepler_name"])
@@ -66,7 +66,7 @@ def find_nearest(candidates, df_full, model, expected_columns, quantity=2):
         candidate_data["PC3"] = float(candidate_data["PC3"])
         candidate_data["id"] = pos
 
-        # ---- PREDECIR ----
+        # ---- PREDICT ----
         df_pred = pd.DataFrame([candidates.iloc[pos]])
         cols_to_drop = ['koi_pdisposition', 'kepid', 'kepler_name', 'koi_disposition']
         df_pred = df_pred.drop(columns=cols_to_drop, errors="ignore")
@@ -75,9 +75,8 @@ def find_nearest(candidates, df_full, model, expected_columns, quantity=2):
         pred = model.predict(df_pred)[0]
         prob = model.predict_proba(df_pred)[0, 1]
 
-        # Añadir predicción al candidato
+     
         candidate_data["prediction"] = int(pred)
-        #candidate_data["label"] = "CONFIRMED" if pred == 1 else "FALSE POSITIVE"
         candidate_data["probability"] = float(prob)
 
         results.append({
@@ -117,16 +116,16 @@ def clean_to_predict(df):
     df = df.drop(columns=[
         "rowid","kepoi_name","kepler_name","koi_vet_date",'koi_vet_stat','koi_disp_prov',
         "koi_comment",
-        "koi_ingress","koi_longp",  # no aporta nada porque trae puro NaN
+        "koi_ingress","koi_longp",  # does not contribute anything because it contains only NaN
         "koi_fittype",
-        'koi_limbdark_mod',  # Esta columna tiene un solo dato por tanto se elimina
-        'koi_tce_delivname',  # Pendiente para ver por que NAN
+        'koi_limbdark_mod',  # This column has only one value so it is removed
+        'koi_tce_delivname',  # Pending to see why NAN
         'koi_trans_mod','koi_model_dof','koi_model_chisq','koi_sage',  # NANs
-        'koi_datalink_dvr', 'koi_datalink_dvs',  # DE REPORTES
-        'koi_eccen',  # valores 0 o NAN
+        'koi_datalink_dvr', 'koi_datalink_dvs',  # FROM REPORTS
+        'koi_eccen',  # values 0 or NAN
     ], axis=1)
 
-    # Aplicar funciones de puntuación y limpieza
+    # Apply scoring and cleaning functions
     df["koi_parm_prov"] = df["koi_parm_prov"].apply(score_parm_prov)
 
     df['koi_quarters'] = df['koi_quarters'].fillna('0')
@@ -143,15 +142,15 @@ def clean_to_predict(df):
         axis=1
     )
 
-    # Imputar valores faltantes
+    # Impute missing values
     df['impact_missing'] = df['koi_impact'].isna().astype(int)
     df['koi_impact'] = df.groupby('koi_disposition')['koi_impact'].transform(lambda x: x.fillna(x.median()))
 
     return df
 
 def angular_separation_arcsec(ra1_deg, dec1_deg, ra2_deg, dec2_deg) -> float:
-    """Separación angular aproximada en arcsec (para pequeñas separaciones)."""
-    # Aproximación euclídea en la esfera: válido para separaciones pequeñas.
+    """Approximate angular separation in arcsec (for small separations)."""
+    # Euclidean approximation on the sphere: valid for small separations.
     dra = (ra2_deg - ra1_deg) * math.cos(math.radians((dec1_deg + dec2_deg) / 2.0))
     ddec = (dec2_deg - dec1_deg)
     sep_deg = math.hypot(dra, ddec)
@@ -159,8 +158,8 @@ def angular_separation_arcsec(ra1_deg, dec1_deg, ra2_deg, dec2_deg) -> float:
 
 def folded_epoch_diff_hours(T0i_days, Pi_days, T0j_days, Pj_days) -> float:
     """
-    Diferencia de época 'efectiva' basada en fase de j en T0i:
-    phase = ((T0i - T0j) / Pj) mod 1 -> distancia a entero -> * Pj (en días), convertimos a horas.
+    'Effective' epoch difference based on phase of j at T0i:
+    phase = ((T0i - T0j) / Pj) mod 1 -> distance to integer -> * Pj (in days), convert to hours.
     """
     if np.isnan(T0i_days) or np.isnan(T0j_days) or np.isnan(Pi_days) or np.isnan(Pj_days):
         return np.inf
@@ -172,111 +171,112 @@ def folded_epoch_diff_hours(T0i_days, Pi_days, T0j_days, Pj_days) -> float:
     return float(delta_days * 24.0)
 
 def masks_for_split(split_kepids: set):
-    # estrellas del split
+    # stars of the split
     star_mask = np.array([int(k) in split_kepids for k in stars_df["kepid"].astype(int).values], dtype=bool)
-    # planetas del split: incluye todos los KOIs (labeled y CANDIDATE) de esos kepid
+    # planets of the split: includes all KOIs (labeled and CANDIDATE) of those kepid
     planet_mask = np.array([int(k) in split_kepids for k in planets_df["kepid"].astype(int).values], dtype=bool)
-    # y dentro de ellos, quiénes están etiquetados
+    # and among them, which ones are labeled
     planet_labeled_mask = planet_mask & labeled_mask
     return star_mask, planet_mask, planet_labeled_mask
 
-# función para categorizar la columna koi_parm_prov
-#dr25 → catálogo final, el más confiable.  Significa que los parámetros vienen del Data Release 25 (DR25). 
-#dr24 → penúltimo catálogo (hubo correcciones posteriores).
-#q1_q16 → catálogo intermedio, con datos hasta quarter 16.
+# function to categorize the column koi_parm_prov
+# dr25 → final catalog, the most reliable. Means parameters come from Data Release 25 (DR25).
+# dr24 → penultimate catalog (there were later corrections).
+# q1_q16 → intermediate catalog, with data up to quarter 16.
 def score_parm_prov(value: str) -> int:
     """
-    Asigna un puntaje a koi_parm_prov en función del data release y número de quarters.
+    Assigns a score to koi_parm_prov based on the data release and number of quarters.
     """
     score = 0
 
-    # Peso por Data Release
+    # Weight by Data Release
     if "dr25" in value:
         score += 3
     elif "dr24" in value:
         score += 2
     else:
-        score += 1  # sin dr (ej: q1_q16_koi)
+        score += 1  # without dr (e.g. q1_q16_koi)
 
-    # Buscar cuántos quarters usa (ejemplo: q1_q17 -> 17)
+    # Find how many quarters it uses (example: q1_q17 -> 17)
     match = re.search(r"q1_q(\d+)", value)
     if match:
         quarters = int(match.group(1))
-        score *= quarters  # multiplicamos por los quarters
+        score *= quarters  # multiply by quarters
     return score
 
 def score_tce_deliv(value: str) -> int:
     """
-    Asigna un puntaje a koi_tce_delivname en función del Data Release y número de quarters.
+    Assigns a score to koi_tce_delivname based on the Data Release and number of quarters.
     """
     if pd.isna(value):
-        return 0  # Si no hay TCE asociado, puntaje 0
+        return 0  # If there is no associated TCE, score 0
 
     score = 0
 
-    # Peso por Data Release
+    # Weight by Data Release
     if "dr25" in value:
         score += 3
     elif "dr24" in value:
         score += 2
     else:
-        score += 1  # sin DR (ej: q1_q16_tce)
+        score += 1  # without DR (e.g. q1_q16_tce)
 
-    # Buscar cuántos quarters usa (ejemplo: q1_q17 -> 17)
+    # Find how many quarters it uses (example: q1_q17 -> 17)
     match = re.search(r"q1_q(\d+)", value)
     if match:
         quarters = int(match.group(1))
-        score *= quarters  # multiplicamos por los quarters
+        score *= quarters  # multiply by number of quarters
 
     return score
 
-#Función para maximizar las observaciones consecutivas
+# Function to maximize consecutive observations
 def weighted_consecutive(value: str) -> int:
-    max_count = 0   # máximo de 1s consecutivos
+    max_count = 0   # maximum number of consecutive 1s
     current_count = 0
     
     for x in value:
         if x == '1':
             current_count += 1
-            # opcional: suma de los cuadrados para ponderar más los consecutivos
+            # optional: sum of squares to weight consecutive more
         else:
             if current_count > max_count:
                 max_count = current_count
             current_count = 0
     
-    # por si la cadena termina en 1s consecutivos
+    # in case the string ends with consecutive 1s
     max_count = max(max_count, current_count)
     
     return max_count
 
 def score_sparprov(value: str) -> int:
     """
-    Asigna un puntaje a koi_sparprov en función de la fuente y completitud de los trimestres.
-    Valores más confiables reciben mayor puntaje.
+    Assigns a score to koi_sparprov based on the source and completeness of the quarters.
+    More reliable values receive higher scores.
     """
     import re
 
     if not isinstance(value, str):
-        return 0  # si es nan o no es string
+        return 0  # if nan or not a string
 
     score = 0
 
-    # Ponderación según la fuente
+    # Weight according to the source
     if "dr25" in value:
-        score += 5  # más confiable
+        score += 5  # most reliable
     elif "dr24" in value:
         score += 4
     elif "stellar" in value:
-        score += 3  # general, pero basada en datos estelares
+        score += 3  # general, but based on stellar data
     elif "Solar" in value:
-        score += 1  # estimación muy aproximada
+        score += 1  # very approximate estimate
     else:
-        score += 2  # otros casos
+        score += 2  # other cases
 
-    # Buscar cuántos quarters usa (ejemplo: q1_q17 -> 17)
+    # Find how many quarters it uses (example: q1_q17 -> 17)
     match = re.search(r"q1_q(\d+)", value)
     if match:
         quarters = int(match.group(1))
-        score *= quarters  # multiplicamos por el número de quarters
+        score *= quarters  # multiply by number of quarters
 
     return score
+

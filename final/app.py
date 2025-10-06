@@ -121,7 +121,6 @@ def get_csv(id):
     if not filename:
         return jsonify({"error": f"Archivo no encontrado: {filename}"}), 404
 
-    # Construir la ruta completa
     filepath = os.path.join(app.config["UPLOAD_FOLDER"], filename)
     if not os.path.exists(filepath):
         return jsonify({"error": "Archivo no existe en el servidor"}), 404
@@ -139,7 +138,7 @@ def get_csv(id):
         embeddings.append(emb_list)
     
     emb_df = pd.DataFrame(embeddings)
-    # Opcional: renombrar columnas como emb_0, emb_1, ...
+
     emb_df.columns = [f"emb_{i}" for i in range(emb_df.shape[1])]    
     emb_df["kepid"] = df["kepid"]
     #emb_df["kepoi_name"] = df["kepoi_name"]
